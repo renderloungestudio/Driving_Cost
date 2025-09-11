@@ -2,235 +2,129 @@
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Taxi Fare Calculator (Directions API)</title>
+  <title>Monaco Taxi Fare Calculator with Traffic</title>
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <style>
     body { font-family: Arial, sans-serif; margin:12px; }
     #container { max-width:900px; margin:auto; }
-    input, select, button { padding:8px; margin:6px 0; width:100%; box-sizing:border-box; }
-    .row { display:flex; gap:10px; }
-    .col { flex:1; }
+    input, button { padding:8px; margin:6px 0; width:100%; box-sizing:border-box; }
     #map { height:300px; width:100%; border:1px solid #ddd; margin-top:10px; }
     #result { margin-top:12px; padding:10px; border-radius:6px; background:#f7f7f7; }
-    #measuredHint { font-size:13px; color:#555; margin-top:6px; }
   </style>
-
-  <!-- Maps JS with Places (replace YOUR_API_KEY) -->
+  <!-- Replace YOUR_API_KEY -->
   <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyABFA7qyHlUusSFd9dzp9U4-xRp6mfYGZQ&libraries=places"></script>
 </head>
 <body>
-  <div id="container">
-    <h2>Taxi Fare Calculator</h2>
+<div id="container">
+  <h2>Monaco Taxi Fare Calculator 🚕 + Traffic</h2>
 
-    <label>Pickup (origin)</label>
-    <input id="origin" placeholder="Enter pickup location" />
+  <label>Pickup (origin)</label>
+  <input id="origin" placeholder="Enter pickup location in Monaco" />
 
-    <label>Drop (destination)</label>
-    <input id="destination" placeholder="Enter drop location" />
+  <label>Drop (destination)</label>
+  <input id="destination" placeholder="Enter drop location in Monaco" />
 
-    <div class="row">
-      <div class="col">
-        <label>Or paste measured distance (km)</label>
-        <input id="measuredKm" placeholder="e.g. 2.3 (leave empty to use Directions API)" />
-        <div id="measuredHint">Agar aap 3D-Vista measurement use kar ke distance copy karte hain to yahan paste kar dein (km).</div>
-      </div>
+  <label>Or paste measured distance (km)</label>
+  <input id="measuredKm" placeholder="e.g. 2.3" />
 
-      <div style="width:220px">
-        <label>Country (for rates)</label>
-        <select id="countrySelect"></select>
-      </div>
-    </div>
+  <button id="calcBtn">Calculate Fare</button>
+  <div id="result">Result will appear here.</div>
+  <div id="map"></div>
+</div>
 
-    <button id="calcBtn">Calculate Fare</button>
+<script>
+// --- Monaco taxi rates ---
+const monacoRate = { base: 5, perKm: 2 }; 
 
-    <div id="result">Result will appear here.</div>
-    <div id="map"></div>
-  </div>
+// Google Maps vars
+let map, directionsService, directionsRenderer, trafficLayer;
 
-  <script>
-    // --- define rates per country (customize as needed) ---
-    const fareRates = {
-      "Pakistan": { base: 150, perKm: 40 },
-      "United Arab Emirates": { base: 10, perKm: 2 },
-      "United States": { base: 3, perKm: 1.5 },
-      "Default": { base: 100, perKm: 20 }
-    };
+function initMap() {
+  map = new google.maps.Map(document.getElementById('map'), {
+    center: { lat: 43.7384, lng: 7.4246 }, // Monaco
+    zoom: 14
+  });
+  directionsService = new google.maps.DirectionsService();
+  directionsRenderer = new google.maps.DirectionsRenderer({ map: map });
 
-    // fill country select
-    (function populateCountrySelect(){
-      const sel = document.getElementById('countrySelect');
-      Object.keys(fareRates).forEach(c => {
-        const opt = document.createElement('option');
-        opt.value = c;
-        opt.innerText = c;
-        sel.appendChild(opt);
-      });
-    })();
+  // Enable live traffic
+  trafficLayer = new google.maps.TrafficLayer();
+  trafficLayer.setMap(map);
 
-    let map, directionsService, directionsRenderer, geocoder, autocompleteOrigin, autocompleteDest;
+  // Autocomplete for inputs
+  new google.maps.places.Autocomplete(document.getElementById('origin'));
+  new google.maps.places.Autocomplete(document.getElementById('destination'));
+}
 
-    function initMap() {
-      map = new google.maps.Map(document.getElementById('map'), {
-        center: { lat: 24.86, lng: 67.01 }, // default center (Karachi)
-        zoom: 6
-      });
-      directionsService = new google.maps.DirectionsService();
-      directionsRenderer = new google.maps.DirectionsRenderer({ map: map, suppressMarkers: false });
-      geocoder = new google.maps.Geocoder();
+function computeFare(distanceKm) {
+  return monacoRate.base + (distanceKm * monacoRate.perKm);
+}
 
-      // autocomplete
-      autocompleteOrigin = new google.maps.places.Autocomplete(document.getElementById('origin'));
-      autocompleteOrigin.setFields(['formatted_address', 'geometry']);
-      autocompleteDest = new google.maps.places.Autocomplete(document.getElementById('destination'));
-      autocompleteDest.setFields(['formatted_address', 'geometry']);
+document.getElementById('calcBtn').addEventListener('click', () => {
+  const measuredVal = document.getElementById('measuredKm').value.trim();
+  const origin = document.getElementById('origin').value.trim();
+  const destination = document.getElementById('destination').value.trim();
+
+  if (measuredVal) {
+    const km = parseFloat(measuredVal);
+    if (!isFinite(km) || km <= 0) {
+      showResult('Invalid measured distance.');
+      return;
     }
+    const fare = computeFare(km);
+    showResult(`Measured distance: ${km.toFixed(2)} km<br>
+                Fare: €${fare.toFixed(2)} (Monaco rates)`);
+    directionsRenderer.set('directions', null);
+    return;
+  }
 
-    // wrap Directions call in Promise
-    function routePromise(request) {
-      return new Promise((resolve, reject) => {
-        directionsService.route(request, (res, status) => {
-          if (status === 'OK') resolve(res);
-          else reject(status);
-        });
-      });
-    }
+  if (!origin || !destination) {
+    showResult('Enter pickup & drop OR measured distance.');
+    return;
+  }
 
-    // wrap Geocode (latlng -> address_components) in Promise
-    function geocodeLatLngPromise(latlng) {
-      return new Promise((resolve, reject) => {
-        geocoder.geocode({ location: latlng }, (results, status) => {
-          if (status === 'OK' && results && results.length) {
-            // find country component
-            let country = null;
-            for (let r of results) {
-              for (let comp of r.address_components) {
-                if (comp.types && comp.types.indexOf('country') !== -1) {
-                  country = comp.long_name;
-                  break;
-                }
-              }
-              if (country) break;
-            }
-            resolve(country);
-          } else {
-            resolve(null); // fallback to null
-          }
-        });
-      });
-    }
-
-    // helper: apply rate and compute fare
-    function computeFareByCountry(distanceKm, countryName) {
-      let rate = fareRates[countryName] || fareRates['Default'];
-      const fare = rate.base + (distanceKm * rate.perKm);
-      return { fare, rateUsed: rate, countryUsed: countryName || 'Default' };
-    }
-
-    // process when user clicks calculate
-    document.getElementById('calcBtn').addEventListener('click', async () => {
-      const measuredVal = document.getElementById('measuredKm').value.trim();
-      const origin = document.getElementById('origin').value.trim();
-      const destination = document.getElementById('destination').value.trim();
-      const selCountry = document.getElementById('countrySelect').value;
-
-      // If measured distance provided -> compute directly (user must select country or use detected)
-      if (measuredVal) {
-        const km = parseFloat(measuredVal);
-        if (!isFinite(km) || km < 0) {
-          showResult('Invalid measured distance. Use a number (e.g. 2.3).');
-          return;
-        }
-        const { fare, rateUsed } = computeFareByCountry(km, selCountry);
-        showResult(
-          `Using measured distance: ${km.toFixed(3)} km<br>` +
-          `Country: ${selCountry}<br>` +
-          `Rate: base ${rateUsed.base} + ${rateUsed.perKm} per km<br>` +
-          `<b>Estimated Fare: ${fare.toFixed(2)}</b>`
-        );
-        // clear map route (optional)
-        directionsRenderer.set('directions', null);
-        return;
+  // Directions with live traffic
+  directionsService.route(
+    {
+      origin,
+      destination,
+      travelMode: 'DRIVING',
+      drivingOptions: {
+        departureTime: new Date() // now
       }
-
-      // else use Directions API (need origin & destination)
-      if (!origin || !destination) {
-        showResult('Please enter both pickup and drop OR paste measured distance.');
-        return;
-      }
-
-      try {
-        const resp = await routePromise({ origin, destination, travelMode: 'DRIVING' });
+    },
+    (resp, status) => {
+      if (status === 'OK') {
         directionsRenderer.setDirections(resp);
-
-        // take first leg
         const leg = resp.routes[0].legs[0];
-        const distanceMeters = leg.distance.value;
-        const distanceKm = distanceMeters / 1000;
-        const durationText = leg.duration.text;
-        const startAddress = leg.start_address;
-        const endAddress = leg.end_address;
+        const distanceKm = leg.distance.value / 1000;
+        const fare = computeFare(distanceKm);
 
-        // get country from end location (latlng)
-        const endLoc = leg.end_location; // google maps LatLng object
-        const countryDetected = await geocodeLatLngPromise(endLoc);
+        // Normal vs traffic-aware duration
+        const normalTime = leg.duration.text;
+        const trafficTime = leg.duration_in_traffic
+          ? leg.duration_in_traffic.text
+          : "Not available";
 
-        // prefer detected country, else use selected
-        const countryToUse = countryDetected || selCountry || 'Default';
-
-        const { fare, rateUsed } = computeFareByCountry(distanceKm, countryToUse);
-
-        showResult(
-          `From: ${startAddress}<br>` +
-          `To: ${endAddress}<br>` +
-          `Distance: ${leg.distance.text} (${distanceKm.toFixed(3)} km)<br>` +
-          `Duration: ${durationText}<br>` +
-          `Detected country: ${countryDetected || 'not found (using selected/default)'}<br>` +
-          `Rate used: base ${rateUsed.base} + ${rateUsed.perKm} per km (${countryToUse})<br>` +
-          `<b>Estimated Fare: ${fare.toFixed(2)}</b>`
-        );
-      } catch (errStatus) {
-        showResult('Directions request failed: ' + errStatus);
-      }
-    });
-
-    function showResult(html) {
-      document.getElementById('result').innerHTML = html;
-    }
-
-    // support receiving measured distance or country via URL params:
-    // e.g. ?distance=2.3&country=Pakistan
-    function readUrlParamsOnLoad() {
-      const p = new URLSearchParams(window.location.search);
-      const d = p.get('distance');
-      const c = p.get('country');
-      if (d) {
-        document.getElementById('measuredKm').value = d;
-        if (c) {
-          const sel = document.getElementById('countrySelect');
-          for (let i=0;i<sel.options.length;i++){
-            if (sel.options[i].value.toLowerCase() === c.toLowerCase()){
-              sel.selectedIndex = i; break;
-            }
-          }
-        }
-        // auto compute
-        document.getElementById('calcBtn').click();
-      } else if (c) {
-        // set selected country if provided
-        const sel = document.getElementById('countrySelect');
-        for (let i=0;i<sel.options.length;i++){
-          if (sel.options[i].value.toLowerCase() === c.toLowerCase()){
-            sel.selectedIndex = i; break;
-          }
-        }
+        showResult(`From: ${leg.start_address}<br>
+                    To: ${leg.end_address}<br>
+                    Distance: ${leg.distance.text} (${distanceKm.toFixed(2)} km)<br>
+                    Normal duration: ${normalTime}<br>
+                    Duration with traffic: ${trafficTime}<br>
+                    Rate: base €${monacoRate.base} + €${monacoRate.perKm}/km<br>
+                    <b>Estimated Fare: €${fare.toFixed(2)}</b>`);
+      } else {
+        showResult('Directions failed: ' + status);
       }
     }
+  );
+});
 
-    // init map when page loads
-    window.onload = () => {
-      initMap();
-      readUrlParamsOnLoad();
-    };
-  </script>
+function showResult(html) {
+  document.getElementById('result').innerHTML = html;
+}
+
+window.onload = initMap;
+</script>
 </body>
 </html>
