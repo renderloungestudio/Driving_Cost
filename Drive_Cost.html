@@ -97,7 +97,7 @@
 <body>
   <div id="container">
     <div id="header">
-      <h2><img src="Driver.png" alt="Driver Emoji" style="height: 28px; vertical-align: middle; border-radius: 50%;"> Taxi Fare</h2>
+      <h2><img src="Driver.png" alt="Driver Emoji" style="height: 28px; vertical-align: middle; border-radius: 20%;"> Taxi Fare</h2>
     </div>
 
     <label>Pickup (Origin)</label>
@@ -222,7 +222,7 @@ document.getElementById('calcBtn').addEventListener('click', () => {
             if (walkStatus === 'OK') {
               walkTime = walkResp.routes[0].legs[0].duration.text;
             }
-            showFares(distanceKm, normalTime, trafficTime, walkTime ,distanceText);
+            showFares(distanceKm, normalTime, trafficTime, walkTime, distanceText);
           }
         );
       } else {
@@ -232,7 +232,7 @@ document.getElementById('calcBtn').addEventListener('click', () => {
   );
 });
 
-function showFares(distanceKm, normalTime, trafficTime, walkTime) {
+function showFares(distanceKm, normalTime, trafficTime, walkTime, distanceText) {
   let html = "";
 
   // Taxi card
