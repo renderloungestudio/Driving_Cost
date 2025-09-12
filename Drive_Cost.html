@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Monaco Taxi Fare Calculator</title>
+  <title>Monaco Taxi & Bike Fare Calculator</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <style>
     body {
@@ -26,43 +26,43 @@
       display: flex;
       justify-content: flex-start;
       align-items: center;
-      margin-bottom: 14px;
+      margin-bottom: 20px;
     }
     #header h2 {
       margin: 0;
-      font-size: 26px;       /* bigger text */
+      font-size: 26px;
       font-weight: bold;
       display: flex;
-      align-items: center;   /* horizontal alignment */
-      gap: 8px;              /* space between icon and text */
+      align-items: center;
+      gap: 8px;
     }
     #header h2 span {
-      font-size: 28px;
+      font-size: 30px;
       line-height: 1;
     }
     label {
       display: block;
-      margin: 12px 0 4px;
+      margin: 12px 0 6px;
       font-size: 14px;
     }
     input {
-      width: 95%;
+      width: 94.5%;
       padding: 10px;
       border-radius: 10px;
       border: none;
       outline: none;
-      font-size: 10px;
+      font-size: 13px;
     }
     button {
       width: 100%;
       background: #FFD700;
       color: #000;
       border: none;
-      padding: 10px;
+      padding: 12px;
       border-radius: 12px;
       font-weight: bold;
-      font-size: 15px;
-      margin-top: 16px;
+      font-size: 16px;
+      margin-top: 20px;
       cursor: pointer;
       transition: background 0.3s;
     }
@@ -70,18 +70,25 @@
       background: #e6c200;
     }
     #map {
-      margin-top: 16px;
-      height: 250px;
+      margin-top: 20px;
+      height: 220px;
       width: 100%;
       border-radius: 12px;
       overflow: hidden;
     }
-    #result {
-      margin-top: 12px;
+    .fare-card {
+      margin-top: 15px;
       background: #222;
-      padding: 10px;
-      border-radius: 10px;
+      padding: 12px;
+      border-radius: 12px;
       font-size: 14px;
+    }
+    .fare-card h3 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
   </style>
   <!-- Replace YOUR_API_KEY -->
@@ -104,13 +111,16 @@
 
     <button id="calcBtn">Calculate Fare</button>
 
-    <div id="result">Result will appear here.</div>
+    <div id="result"></div>
     <div id="map"></div>
   </div>
 
 <script>
-// --- Monaco taxi rates ---
-const monacoRate = { base: 5, perKm: 2 }; 
+// --- Monaco rates ---
+const rates = {
+  taxi: { base: 5, perKm: 2 },    // 🚖 Taxi
+  bike: { base: 2, perKm: 1.2 }   // 🛵 Bike (example values)
+};
 
 let map, directionsService, directionsRenderer, trafficLayer;
 
@@ -130,8 +140,8 @@ function initMap() {
   new google.maps.places.Autocomplete(document.getElementById('destination'));
 }
 
-function computeFare(distanceKm) {
-  return monacoRate.base + (distanceKm * monacoRate.perKm);
+function computeFare(distanceKm, type) {
+  return rates[type].base + (distanceKm * rates[type].perKm);
 }
 
 document.getElementById('calcBtn').addEventListener('click', () => {
@@ -142,18 +152,16 @@ document.getElementById('calcBtn').addEventListener('click', () => {
   if (measuredVal) {
     const km = parseFloat(measuredVal);
     if (!isFinite(km) || km <= 0) {
-      showResult('Invalid measured distance.');
+      showResult('<div class="fare-card">Invalid measured distance.</div>');
       return;
     }
-    const fare = computeFare(km);
-    showResult(`Measured distance: ${km.toFixed(2)} km<br>
-                Fare: €${fare.toFixed(2)} (Monaco rates)`);
+    showFares(km, null, null);
     directionsRenderer.set('directions', null);
     return;
   }
 
   if (!origin || !destination) {
-    showResult('Enter pickup & drop OR measured distance.');
+    showResult('<div class="fare-card">Enter pickup & drop OR measured distance.</div>');
     return;
   }
 
@@ -169,26 +177,44 @@ document.getElementById('calcBtn').addEventListener('click', () => {
         directionsRenderer.setDirections(resp);
         const leg = resp.routes[0].legs[0];
         const distanceKm = leg.distance.value / 1000;
-        const fare = computeFare(distanceKm);
-
         const normalTime = leg.duration.text;
         const trafficTime = leg.duration_in_traffic
           ? leg.duration_in_traffic.text
           : "Not available";
 
-        showResult(`From: ${leg.start_address}<br>
-                    To: ${leg.end_address}<br>
-                    Distance: ${leg.distance.text} (${distanceKm.toFixed(2)} km)<br>
-                    Normal duration: ${normalTime}<br>
-                    Duration with traffic: ${trafficTime}<br>
-                    Rate: base €${monacoRate.base} + €${monacoRate.perKm}/km<br>
-                    <b>Estimated Fare: €${fare.toFixed(2)}</b>`);
+        showFares(distanceKm, normalTime, trafficTime);
       } else {
-        showResult('Directions failed: ' + status);
+        showResult('<div class="fare-card">Directions failed: ' + status + '</div>');
       }
     }
   );
 });
+
+function showFares(distanceKm, normalTime, trafficTime) {
+  let html = "";
+
+  // Taxi fare
+  const taxiFare = computeFare(distanceKm, "taxi");
+  html += `<div class="fare-card">
+            <h3>🚖 Taxi</h3>
+            Estimated Fare: €${taxiFare.toFixed(2)}<br>
+            ${trafficTime ? `Duration with traffic: ${trafficTime}<br>` : ""}
+            ${normalTime ? `Normal Duration: ${normalTime}<br>` : ""}
+            Rate: Base €${rates.taxi.base} + €${rates.taxi.perKm}/km
+          </div>`;
+
+  // Bike fare
+  const bikeFare = computeFare(distanceKm, "bike");
+  html += `<div class="fare-card">
+            <h3>🛵 Bike</h3>
+            Estimated Fare: €${bikeFare.toFixed(2)}<br>
+            ${trafficTime ? `Duration with traffic: ${trafficTime}<br>` : ""}
+            ${normalTime ? `Normal Duration: ${normalTime}<br>` : ""}
+            Rate: Base €${rates.bike.base} + €${rates.bike.perKm}/km
+          </div>`;
+
+  showResult(html);
+}
 
 function showResult(html) {
   document.getElementById('result').innerHTML = html;
