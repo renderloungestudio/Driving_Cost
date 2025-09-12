@@ -1,42 +1,117 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <title>Monaco Taxi Fare Calculator with Traffic</title>
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta charset="UTF-8" />
+  <title>Monaco Taxi Fare Calculator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <style>
-    body { font-family: Arial, sans-serif; margin:12px; }
-    #container { max-width:900px; margin:auto; }
-    input, button { padding:8px; margin:6px 0; width:100%; box-sizing:border-box; }
-    #map { height:300px; width:100%; border:1px solid #ddd; margin-top:10px; }
-    #result { margin-top:12px; padding:10px; border-radius:6px; background:#f7f7f7; }
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: #111;
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    #container {
+      width: 360px;
+      background: #000;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 0 20px rgba(0,0,0,0.6);
+    }
+    #header {
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    #header h2 {
+      margin: 0;
+      font-size: 26px;       /* bigger text */
+      font-weight: bold;
+      display: flex;
+      align-items: center;   /* horizontal alignment */
+      gap: 8px;              /* space between icon and text */
+    }
+    #header h2 span {
+      font-size: 28px;
+      line-height: 1;
+    }
+    label {
+      display: block;
+      margin: 12px 0 4px;
+      font-size: 14px;
+    }
+    input {
+      width: 100%;
+      padding: 10px;
+      border-radius: 20px;
+      border: none;
+      outline: none;
+      font-size: 14px;
+    }
+    button {
+      width: 100%;
+      background: #FFD700;
+      color: #000;
+      border: none;
+      padding: 12px;
+      border-radius: 24px;
+      font-weight: bold;
+      font-size: 15px;
+      margin-top: 16px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    button:hover {
+      background: #e6c200;
+    }
+    #map {
+      margin-top: 16px;
+      height: 250px;
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    #result {
+      margin-top: 12px;
+      background: #222;
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 14px;
+    }
   </style>
   <!-- Replace YOUR_API_KEY -->
   <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyABFA7qyHlUusSFd9dzp9U4-xRp6mfYGZQ&libraries=places"></script>
 </head>
 <body>
-<div id="container">
-  <h2>Monaco Taxi Fare Calculator 🚕 + Traffic</h2>
+  <div id="container">
+    <div id="header">
+      <h2><span>🚖</span> Taxi Fare</h2>
+    </div>
 
-  <label>Pickup (origin)</label>
-  <input id="origin" placeholder="Enter pickup location in Monaco" />
+    <label>Pickup (Origin)</label>
+    <input id="origin" placeholder="Enter pickup location in Monaco" />
 
-  <label>Drop (destination)</label>
-  <input id="destination" placeholder="Enter drop location in Monaco" />
+    <label>Drop (Destination)</label>
+    <input id="destination" placeholder="Enter drop location in Monaco" />
 
-  <label>Or paste measured distance (km)</label>
-  <input id="measuredKm" placeholder="e.g. 2.3" />
+    <label>Or enter measured distance (km)</label>
+    <input id="measuredKm" placeholder="e.g. 2.3" />
 
-  <button id="calcBtn">Calculate Fare</button>
-  <div id="result">Result will appear here.</div>
-  <div id="map"></div>
-</div>
+    <button id="calcBtn">Calculate Fare</button>
+
+    <div id="result">Result will appear here.</div>
+    <div id="map"></div>
+  </div>
 
 <script>
 // --- Monaco taxi rates ---
 const monacoRate = { base: 5, perKm: 2 }; 
 
-// Google Maps vars
 let map, directionsService, directionsRenderer, trafficLayer;
 
 function initMap() {
@@ -47,11 +122,10 @@ function initMap() {
   directionsService = new google.maps.DirectionsService();
   directionsRenderer = new google.maps.DirectionsRenderer({ map: map });
 
-  // Enable live traffic
+  // Live traffic
   trafficLayer = new google.maps.TrafficLayer();
   trafficLayer.setMap(map);
 
-  // Autocomplete for inputs
   new google.maps.places.Autocomplete(document.getElementById('origin'));
   new google.maps.places.Autocomplete(document.getElementById('destination'));
 }
@@ -83,15 +157,12 @@ document.getElementById('calcBtn').addEventListener('click', () => {
     return;
   }
 
-  // Directions with live traffic
   directionsService.route(
     {
       origin,
       destination,
       travelMode: 'DRIVING',
-      drivingOptions: {
-        departureTime: new Date() // now
-      }
+      drivingOptions: { departureTime: new Date() }
     },
     (resp, status) => {
       if (status === 'OK') {
@@ -100,7 +171,6 @@ document.getElementById('calcBtn').addEventListener('click', () => {
         const distanceKm = leg.distance.value / 1000;
         const fare = computeFare(distanceKm);
 
-        // Normal vs traffic-aware duration
         const normalTime = leg.duration.text;
         const trafficTime = leg.duration_in_traffic
           ? leg.duration_in_traffic.text
