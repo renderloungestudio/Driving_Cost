@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Monaco Taxi Fare & Walking Time</title>
+  <title>Monaco Taxi Fare & Walk Time</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <style>
     body {
@@ -109,7 +109,7 @@
     <label>Or enter measured distance (km)</label>
     <input id="measuredKm" placeholder="e.g. 2.3" />
 
-    <button id="calcBtn">Calculate</button>
+    <button id="calcBtn">Calculate Fare</button>
 
     <div id="result"></div>
     <div id="map"></div>
@@ -118,10 +118,11 @@
 <script>
 // --- Monaco rates ---
 const rates = {
-  taxi: { base: 5, perKm: 2 } // 🚖 Taxi
+  taxi: { base: 5, perKm: 2 }   // 🚖 Taxi
 };
 
-let map, directionsService, directionsRenderer, trafficLayer;
+let map, directionsService, directionsRenderer, trafficLayer, geocoder;
+let activeInput = null;
 
 function initMap() {
   map = new google.maps.Map(document.getElementById('map'), {
@@ -135,8 +136,34 @@ function initMap() {
   trafficLayer = new google.maps.TrafficLayer();
   trafficLayer.setMap(map);
 
+  // Geocoder for reverse geocoding
+  geocoder = new google.maps.Geocoder();
+
+  // Autocomplete
   new google.maps.places.Autocomplete(document.getElementById('origin'));
   new google.maps.places.Autocomplete(document.getElementById('destination'));
+
+  // Track active input
+  document.getElementById("origin").addEventListener("focus", () => {
+    activeInput = "origin";
+  });
+  document.getElementById("destination").addEventListener("focus", () => {
+    activeInput = "destination";
+  });
+
+  // Map click to select location
+  map.addListener("click", (e) => {
+    if (!activeInput) return; // do nothing if no input active
+
+    geocoder.geocode({ location: e.latLng }, (results, status) => {
+      if (status === "OK" && results[0]) {
+        document.getElementById(activeInput).value = results[0].formatted_address;
+      } else {
+        document.getElementById(activeInput).value =
+          e.latLng.lat().toFixed(5) + ", " + e.latLng.lng().toFixed(5);
+      }
+    });
+  });
 }
 
 function computeFare(distanceKm) {
@@ -164,7 +191,7 @@ document.getElementById('calcBtn').addEventListener('click', () => {
     return;
   }
 
-  // --- Taxi request ---
+  // Driving (Taxi)
   directionsService.route(
     {
       origin,
@@ -182,10 +209,21 @@ document.getElementById('calcBtn').addEventListener('click', () => {
           ? leg.duration_in_traffic.text
           : "Not available";
 
-        // After taxi, request walking
-        getWalkingTime(origin, destination, (walkTime) => {
-          showFares(distanceKm, normalTime, trafficTime, walkTime);
-        });
+        // Walking (separate request)
+        directionsService.route(
+          {
+            origin,
+            destination,
+            travelMode: 'WALKING'
+          },
+          (walkResp, walkStatus) => {
+            let walkTime = null;
+            if (walkStatus === 'OK') {
+              walkTime = walkResp.routes[0].legs[0].duration.text;
+            }
+            showFares(distanceKm, normalTime, trafficTime, walkTime);
+          }
+        );
       } else {
         showResult('<div class="fare-card">Directions failed: ' + status + '</div>');
       }
@@ -193,29 +231,11 @@ document.getElementById('calcBtn').addEventListener('click', () => {
   );
 });
 
-function getWalkingTime(origin, destination, callback) {
-  directionsService.route(
-    {
-      origin,
-      destination,
-      travelMode: 'WALKING'
-    },
-    (resp, status) => {
-      if (status === 'OK') {
-        const leg = resp.routes[0].legs[0];
-        callback(leg.duration.text);
-      } else {
-        callback(null);
-      }
-    }
-  );
-}
-
 function showFares(distanceKm, normalTime, trafficTime, walkTime) {
   let html = "";
 
-  // Taxi fare card
-  const taxiFare = computeFare(distanceKm, "taxi");
+  // Taxi card
+  const taxiFare = computeFare(distanceKm);
   html += `<div class="fare-card">
             <h3><img src="Car1.png" alt="Driver Emoji" style="height: 15px; vertical-align: middle; border-radius: 5%;"> Car</h3>
             <strong>Estimated Fare: €${taxiFare.toFixed(2)}</strong><br>
@@ -224,7 +244,7 @@ function showFares(distanceKm, normalTime, trafficTime, walkTime) {
             Rate: Base €${rates.taxi.base} + €${rates.taxi.perKm}/km
           </div>`;
 
-  // Walk card (separate)
+  // Walk card
   if (walkTime) {
     html += `<div class="fare-card">
                <h3><img src="Walk1.png" alt="Driver Emoji" style="height: 15px; vertical-align: middle; border-radius: 5%;"> Walk</h3>
@@ -234,8 +254,6 @@ function showFares(distanceKm, normalTime, trafficTime, walkTime) {
 
   showResult(html);
 }
-
-
 
 function showResult(html) {
   document.getElementById('result').innerHTML = html;
