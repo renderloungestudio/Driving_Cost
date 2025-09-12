@@ -97,7 +97,7 @@
 <body>
   <div id="container">
     <div id="header">
-      <h2><span>🚖</span> Taxi Fare</h2>
+      <h2><img src="Driver.png" alt="Driver Emoji" style="height: 28px; vertical-align: middle; border-radius: 50%;"> Taxi Fare</h2>
     </div>
 
     <label>Pickup (Origin)</label>
@@ -206,7 +206,7 @@ function showFares(distanceKm, normalTime, trafficTime) {
   // Bike fare
   const bikeFare = computeFare(distanceKm, "bike");
   html += `<div class="fare-card">
-            <h3>🛵 Bike</h3>
+            <h3>🏍️ Bike</h3>
             Estimated Fare: €${bikeFare.toFixed(2)}<br>
             ${trafficTime ? `Duration with traffic: ${trafficTime}<br>` : ""}
             ${normalTime ? `Normal Duration: ${normalTime}<br>` : ""}
