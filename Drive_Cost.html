@@ -204,6 +204,7 @@ document.getElementById('calcBtn').addEventListener('click', () => {
         directionsRenderer.setDirections(resp);
         const leg = resp.routes[0].legs[0];
         const distanceKm = leg.distance.value / 1000;
+        const distanceText = leg.distance.text;
         const normalTime = leg.duration.text;
         const trafficTime = leg.duration_in_traffic
           ? leg.duration_in_traffic.text
@@ -221,7 +222,7 @@ document.getElementById('calcBtn').addEventListener('click', () => {
             if (walkStatus === 'OK') {
               walkTime = walkResp.routes[0].legs[0].duration.text;
             }
-            showFares(distanceKm, normalTime, trafficTime, walkTime);
+            showFares(distanceKm, normalTime, trafficTime, walkTime ,distanceText);
           }
         );
       } else {
@@ -239,6 +240,7 @@ function showFares(distanceKm, normalTime, trafficTime, walkTime) {
   html += `<div class="fare-card">
             <h3><img src="Car1.png" alt="Driver Emoji" style="height: 15px; vertical-align: middle; border-radius: 5%;"> Car</h3>
             <strong>Estimated Fare: €${taxiFare.toFixed(2)}</strong><br>
+            Total Distance: ${distanceText}<br>
             ${trafficTime ? `Duration with traffic: ${trafficTime}<br>` : ""}
             ${normalTime ? `Normal Duration: ${normalTime}<br>` : ""}
             Rate: Base €${rates.taxi.base} + €${rates.taxi.perKm}/km
