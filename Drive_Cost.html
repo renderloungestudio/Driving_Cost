@@ -215,25 +215,19 @@ function showFares(distanceKm, normalTime, trafficTime, walkTime) {
   let html = "";
 
   // Taxi fare
-  const taxiFare = computeFare(distanceKm);
+  const taxiFare = computeFare(distanceKm, "taxi");
   html += `<div class="fare-card">
-            <h3><img src="Car1.png" alt="Driver Emoji" style="height: 20px; vertical-align: middle; border-radius: 5%;"> Taxi</h3>
-            Estimated Fare: €${taxiFare.toFixed(2)}<br>
+            <h3><img src="Car1.png" alt="Driver Emoji" style="height: 15px; vertical-align: middle; border-radius: 5%;"> Taxi</h3>
+            <strong>Estimated Fare: €${taxiFare.toFixed(2)}</strong><br>
             ${trafficTime ? `Duration with traffic: ${trafficTime}<br>` : ""}
             ${normalTime ? `Normal Duration: ${normalTime}<br>` : ""}
+            ${walkTime ? `<img src="Walk1.png" alt="Driver Emoji" style="height: 15px; vertical-align: middle; border-radius: 5%;"> Walk Duration: ${walkTime}<br>` : ""}
             Rate: Base €${rates.taxi.base} + €${rates.taxi.perKm}/km
           </div>`;
 
-  // Walking time
-  if (walkTime) {
-    html += `<div class="fare-card">
-              <h3><img src="Walk1.png" alt="Driver Emoji" style="height: 28px; vertical-align: middle; border-radius: 5%;"> Walking</h3>
-              Walking Time: ${walkTime}
-            </div>`;
-  }
-
   showResult(html);
 }
+
 
 function showResult(html) {
   document.getElementById('result').innerHTML = html;
