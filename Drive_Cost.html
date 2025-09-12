@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Monaco Taxi & Bike Fare Calculator</title>
+  <title>Monaco Taxi Fare & Walking Time</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <style>
     body {
@@ -109,7 +109,7 @@
     <label>Or enter measured distance (km)</label>
     <input id="measuredKm" placeholder="e.g. 2.3" />
 
-    <button id="calcBtn">Calculate Fare</button>
+    <button id="calcBtn">Calculate</button>
 
     <div id="result"></div>
     <div id="map"></div>
@@ -118,8 +118,7 @@
 <script>
 // --- Monaco rates ---
 const rates = {
-  taxi: { base: 5, perKm: 2 },    // 🚖 Taxi
-  bike: { base: 2, perKm: 1.2 }   // 🛵 Bike (example values)
+  taxi: { base: 5, perKm: 2 } // 🚖 Taxi
 };
 
 let map, directionsService, directionsRenderer, trafficLayer;
@@ -140,8 +139,8 @@ function initMap() {
   new google.maps.places.Autocomplete(document.getElementById('destination'));
 }
 
-function computeFare(distanceKm, type) {
-  return rates[type].base + (distanceKm * rates[type].perKm);
+function computeFare(distanceKm) {
+  return rates.taxi.base + (distanceKm * rates.taxi.perKm);
 }
 
 document.getElementById('calcBtn').addEventListener('click', () => {
@@ -155,7 +154,7 @@ document.getElementById('calcBtn').addEventListener('click', () => {
       showResult('<div class="fare-card">Invalid measured distance.</div>');
       return;
     }
-    showFares(km, null, null);
+    showFares(km, null, null, null);
     directionsRenderer.set('directions', null);
     return;
   }
@@ -165,6 +164,7 @@ document.getElementById('calcBtn').addEventListener('click', () => {
     return;
   }
 
+  // --- Taxi request ---
   directionsService.route(
     {
       origin,
@@ -182,7 +182,10 @@ document.getElementById('calcBtn').addEventListener('click', () => {
           ? leg.duration_in_traffic.text
           : "Not available";
 
-        showFares(distanceKm, normalTime, trafficTime);
+        // After taxi, request walking
+        getWalkingTime(origin, destination, (walkTime) => {
+          showFares(distanceKm, normalTime, trafficTime, walkTime);
+        });
       } else {
         showResult('<div class="fare-card">Directions failed: ' + status + '</div>');
       }
@@ -190,11 +193,29 @@ document.getElementById('calcBtn').addEventListener('click', () => {
   );
 });
 
-function showFares(distanceKm, normalTime, trafficTime) {
+function getWalkingTime(origin, destination, callback) {
+  directionsService.route(
+    {
+      origin,
+      destination,
+      travelMode: 'WALKING'
+    },
+    (resp, status) => {
+      if (status === 'OK') {
+        const leg = resp.routes[0].legs[0];
+        callback(leg.duration.text);
+      } else {
+        callback(null);
+      }
+    }
+  );
+}
+
+function showFares(distanceKm, normalTime, trafficTime, walkTime) {
   let html = "";
 
   // Taxi fare
-  const taxiFare = computeFare(distanceKm, "taxi");
+  const taxiFare = computeFare(distanceKm);
   html += `<div class="fare-card">
             <h3>🚖 Taxi</h3>
             Estimated Fare: €${taxiFare.toFixed(2)}<br>
@@ -203,15 +224,13 @@ function showFares(distanceKm, normalTime, trafficTime) {
             Rate: Base €${rates.taxi.base} + €${rates.taxi.perKm}/km
           </div>`;
 
-  // Bike fare
-  const bikeFare = computeFare(distanceKm, "bike");
-  html += `<div class="fare-card">
-            <h3>🏍️ Bike</h3>
-            Estimated Fare: €${bikeFare.toFixed(2)}<br>
-            ${trafficTime ? `Duration with traffic: ${trafficTime}<br>` : ""}
-            ${normalTime ? `Normal Duration: ${normalTime}<br>` : ""}
-            Rate: Base €${rates.bike.base} + €${rates.bike.perKm}/km
-          </div>`;
+  // Walking time
+  if (walkTime) {
+    html += `<div class="fare-card">
+              <h3>🚶 Walking</h3>
+              Walking Time: ${walkTime}
+            </div>`;
+  }
 
   showResult(html);
 }
