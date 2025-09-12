@@ -8,7 +8,7 @@
     body {
       font-family: Arial, sans-serif;
       margin: 0;
-      background: #000;
+      background: #111;
       color: #fff;
       display: flex;
       justify-content: center;
@@ -35,10 +35,6 @@
       display: flex;
       align-items: center;
       gap: 8px;
-    }
-    #header h2 span {
-      font-size: 30px;
-      line-height: 1;
     }
     label {
       display: block;
@@ -92,12 +88,12 @@
     }
   </style>
   <!-- Replace YOUR_API_KEY -->
-  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyABFA7qyHlUusSFd9dzp9U4-xRp6mfYGZQ&libraries=places"></script>
+  <script src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_KEY&libraries=places"></script>
 </head>
 <body>
   <div id="container">
     <div id="header">
-      <h2><img src="Driver.png" alt="Driver Emoji" style="height: 28px; vertical-align: middle; border-radius: 20%;"> Taxi Fare</h2>
+      <h2><img src="Driver.png" alt="Driver Emoji" style="height: 28px; vertical-align: middle; border-radius: 50%;"> Taxi Fare</h2>
     </div>
 
     <label>Pickup (Origin)</label>
@@ -118,7 +114,7 @@
 <script>
 // --- Monaco rates ---
 const rates = {
-  taxi: { base: 5, perKm: 2 }   // 🚖 Taxi
+  taxi: { base: 5, perKm: 2 }
 };
 
 let map, directionsService, directionsRenderer, trafficLayer, geocoder;
@@ -126,24 +122,39 @@ let activeInput = null;
 
 function initMap() {
   map = new google.maps.Map(document.getElementById('map'), {
-    center: { lat: 43.7384, lng: 7.4246 }, // Monaco
+    center: { lat: 43.7384, lng: 7.4246 },
     zoom: 14
   });
   directionsService = new google.maps.DirectionsService();
   directionsRenderer = new google.maps.DirectionsRenderer({ map: map });
 
-  // Live traffic
   trafficLayer = new google.maps.TrafficLayer();
   trafficLayer.setMap(map);
 
-  // Geocoder for reverse geocoding
   geocoder = new google.maps.Geocoder();
 
-  // Autocomplete
-  new google.maps.places.Autocomplete(document.getElementById('origin'));
-  new google.maps.places.Autocomplete(document.getElementById('destination'));
+  // Autocomplete restricted to Monaco country
+  const originAutocomplete = new google.maps.places.Autocomplete(
+    document.getElementById('origin'),
+    { componentRestrictions: { country: "MC" } }
+  );
+  const destAutocomplete = new google.maps.places.Autocomplete(
+    document.getElementById('destination'),
+    { componentRestrictions: { country: "MC" } }
+  );
 
-  // Track active input
+  // Validate origin
+  originAutocomplete.addListener("place_changed", () => {
+    let place = originAutocomplete.getPlace();
+    validatePlace(place, "origin");
+  });
+
+  // Validate destination
+  destAutocomplete.addListener("place_changed", () => {
+    let place = destAutocomplete.getPlace();
+    validatePlace(place, "destination");
+  });
+
   document.getElementById("origin").addEventListener("focus", () => {
     activeInput = "origin";
   });
@@ -151,19 +162,34 @@ function initMap() {
     activeInput = "destination";
   });
 
-  // Map click to select location
+  // Map click validation
   map.addListener("click", (e) => {
-    if (!activeInput) return; // do nothing if no input active
+    if (!activeInput) return;
 
     geocoder.geocode({ location: e.latLng }, (results, status) => {
       if (status === "OK" && results[0]) {
-        document.getElementById(activeInput).value = results[0].formatted_address;
-      } else {
-        document.getElementById(activeInput).value =
-          e.latLng.lat().toFixed(5) + ", " + e.latLng.lng().toFixed(5);
+        const isMonaco = results[0].address_components.some(c => c.long_name === "Monaco");
+        if (isMonaco) {
+          document.getElementById(activeInput).value = results[0].formatted_address;
+        } else {
+          alert("❌ Please select a location inside Monaco only.");
+        }
       }
     });
   });
+}
+
+function validatePlace(place, fieldId) {
+  if (!place || !place.address_components) {
+    alert("❌ Invalid location.");
+    document.getElementById(fieldId).value = "";
+    return;
+  }
+  const isMonaco = place.address_components.some(c => c.long_name === "Monaco");
+  if (!isMonaco) {
+    alert("❌ Please enter a location inside Monaco only.");
+    document.getElementById(fieldId).value = "";
+  }
 }
 
 function computeFare(distanceKm) {
@@ -181,7 +207,7 @@ document.getElementById('calcBtn').addEventListener('click', () => {
       showResult('<div class="fare-card">Invalid measured distance.</div>');
       return;
     }
-    showFares(km, null, null, null);
+    showFares(km, null, null, null, km + " km");
     directionsRenderer.set('directions', null);
     return;
   }
@@ -191,7 +217,6 @@ document.getElementById('calcBtn').addEventListener('click', () => {
     return;
   }
 
-  // Driving (Taxi)
   directionsService.route(
     {
       origin,
@@ -210,7 +235,7 @@ document.getElementById('calcBtn').addEventListener('click', () => {
           ? leg.duration_in_traffic.text
           : "Not available";
 
-        // Walking (separate request)
+        // Walking
         directionsService.route(
           {
             origin,
@@ -234,9 +259,8 @@ document.getElementById('calcBtn').addEventListener('click', () => {
 
 function showFares(distanceKm, normalTime, trafficTime, walkTime, distanceText) {
   let html = "";
-
-  // Taxi card
   const taxiFare = computeFare(distanceKm);
+
   html += `<div class="fare-card">
             <h3><img src="Car1.png" alt="Driver Emoji" style="height: 15px; vertical-align: middle; border-radius: 5%;"> Car</h3>
             <strong>Estimated Fare: €${taxiFare.toFixed(2)}</strong><br>
@@ -246,7 +270,6 @@ function showFares(distanceKm, normalTime, trafficTime, walkTime, distanceText) 
             Rate: Base €${rates.taxi.base} + €${rates.taxi.perKm}/km
           </div>`;
 
-  // Walk card
   if (walkTime) {
     html += `<div class="fare-card">
                <h3><img src="Walk1.png" alt="Driver Emoji" style="height: 15px; vertical-align: middle; border-radius: 5%;"> Walk</h3>
