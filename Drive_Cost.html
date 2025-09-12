@@ -217,7 +217,7 @@ function showFares(distanceKm, normalTime, trafficTime, walkTime) {
   // Taxi fare
   const taxiFare = computeFare(distanceKm);
   html += `<div class="fare-card">
-            <h3><img src="Car1.png" alt="Driver Emoji" style="height: 28px; vertical-align: middle; border-radius: 50%;"> Taxi</h3>
+            <h3><img src="Car1.png" alt="Driver Emoji" style="height: 20px; vertical-align: middle; border-radius: 5%;"> Taxi</h3>
             Estimated Fare: €${taxiFare.toFixed(2)}<br>
             ${trafficTime ? `Duration with traffic: ${trafficTime}<br>` : ""}
             ${normalTime ? `Normal Duration: ${normalTime}<br>` : ""}
@@ -227,7 +227,7 @@ function showFares(distanceKm, normalTime, trafficTime, walkTime) {
   // Walking time
   if (walkTime) {
     html += `<div class="fare-card">
-              <h3><img src="Walk1.png" alt="Driver Emoji" style="height: 28px; vertical-align: middle; border-radius: 50%;"> Walking</h3>
+              <h3><img src="Walk1.png" alt="Driver Emoji" style="height: 28px; vertical-align: middle; border-radius: 5%;"> Walking</h3>
               Walking Time: ${walkTime}
             </div>`;
   }
