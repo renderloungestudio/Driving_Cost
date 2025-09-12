@@ -214,19 +214,27 @@ function getWalkingTime(origin, destination, callback) {
 function showFares(distanceKm, normalTime, trafficTime, walkTime) {
   let html = "";
 
-  // Taxi fare
+  // Taxi fare card
   const taxiFare = computeFare(distanceKm, "taxi");
   html += `<div class="fare-card">
             <h3><img src="Car1.png" alt="Driver Emoji" style="height: 15px; vertical-align: middle; border-radius: 5%;"> Taxi</h3>
             <strong>Estimated Fare: €${taxiFare.toFixed(2)}</strong><br>
             ${trafficTime ? `Duration with traffic: ${trafficTime}<br>` : ""}
             ${normalTime ? `Normal Duration: ${normalTime}<br>` : ""}
-            ${walkTime ? `<img src="Walk1.png" alt="Driver Emoji" style="height: 15px; vertical-align: middle; border-radius: 5%;"> Walk Duration: ${walkTime}<br>` : ""}
             Rate: Base €${rates.taxi.base} + €${rates.taxi.perKm}/km
           </div>`;
 
+  // Walk card (separate)
+  if (walkTime) {
+    html += `<div class="fare-card">
+               <h3><img src="Walk1.png" alt="Driver Emoji" style="height: 15px; vertical-align: middle; border-radius: 5%;"> Walk</h3>
+               Duration: ${walkTime}
+             </div>`;
+  }
+
   showResult(html);
 }
+
 
 
 function showResult(html) {
