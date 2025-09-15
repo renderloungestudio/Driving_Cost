@@ -8,7 +8,7 @@
     body {
       font-family: Arial, sans-serif;
       margin: 0;
-      background: #000;
+      background: #111;
       color: #fff;
       display: flex;
       justify-content: center;
@@ -133,7 +133,7 @@ function initMap() {
 
   geocoder = new google.maps.Geocoder();
 
-  // Autocomplete restricted to Monaco country
+  // Autocomplete restricted to Monaco
   const originAutocomplete = new google.maps.places.Autocomplete(
     document.getElementById('origin'),
     { componentRestrictions: { country: "MC" } }
@@ -143,13 +143,11 @@ function initMap() {
     { componentRestrictions: { country: "MC" } }
   );
 
-  // Validate origin
+  // Validate Monaco on selection
   originAutocomplete.addListener("place_changed", () => {
     let place = originAutocomplete.getPlace();
     validatePlace(place, "origin");
   });
-
-  // Validate destination
   destAutocomplete.addListener("place_changed", () => {
     let place = destAutocomplete.getPlace();
     validatePlace(place, "destination");
@@ -165,7 +163,6 @@ function initMap() {
   // Map click validation
   map.addListener("click", (e) => {
     if (!activeInput) return;
-
     geocoder.geocode({ location: e.latLng }, (results, status) => {
       if (status === "OK" && results[0]) {
         const isMonaco = results[0].address_components.some(c => c.long_name === "Monaco");
@@ -179,17 +176,30 @@ function initMap() {
   });
 }
 
+// Validate input places
 function validatePlace(place, fieldId) {
   if (!place || !place.address_components) {
-    alert("❌ Invalid location.");
     document.getElementById(fieldId).value = "";
+    alert("❌ Invalid location.");
     return;
   }
   const isMonaco = place.address_components.some(c => c.long_name === "Monaco");
   if (!isMonaco) {
-    alert("❌ Please enter a location inside Monaco only.");
     document.getElementById(fieldId).value = "";
+    alert("❌ Please enter a location inside Monaco only.");
   }
+}
+
+// Helper to geocode and check if inside Monaco
+function isInMonaco(place, callback) {
+  geocoder.geocode({ address: place }, (results, status) => {
+    if (status === "OK" && results[0]) {
+      const isMonaco = results[0].address_components.some(c => c.long_name === "Monaco");
+      callback(isMonaco);
+    } else {
+      callback(false);
+    }
+  });
 }
 
 function computeFare(distanceKm) {
@@ -217,44 +227,55 @@ document.getElementById('calcBtn').addEventListener('click', () => {
     return;
   }
 
-  directionsService.route(
-    {
-      origin,
-      destination,
-      travelMode: 'DRIVING',
-      drivingOptions: { departureTime: new Date() }
-    },
-    (resp, status) => {
-      if (status === 'OK') {
-        directionsRenderer.setDirections(resp);
-        const leg = resp.routes[0].legs[0];
-        const distanceKm = leg.distance.value / 1000;
-        const distanceText = leg.distance.text;
-        const normalTime = leg.duration.text;
-        const trafficTime = leg.duration_in_traffic
-          ? leg.duration_in_traffic.text
-          : "Not available";
-
-        // Walking
-        directionsService.route(
-          {
-            origin,
-            destination,
-            travelMode: 'WALKING'
-          },
-          (walkResp, walkStatus) => {
-            let walkTime = null;
-            if (walkStatus === 'OK') {
-              walkTime = walkResp.routes[0].legs[0].duration.text;
-            }
-            showFares(distanceKm, normalTime, trafficTime, walkTime, distanceText);
-          }
-        );
-      } else {
-        showResult('<div class="fare-card">Directions failed: ' + status + '</div>');
-      }
+  // ✅ Validate both origin & destination in Monaco
+  isInMonaco(origin, (originValid) => {
+    if (!originValid) {
+      showResult('<div class="fare-card">❌ Pickup must be inside Monaco.</div>');
+      return;
     }
-  );
+    isInMonaco(destination, (destValid) => {
+      if (!destValid) {
+        showResult('<div class="fare-card">❌ Drop must be inside Monaco.</div>');
+        return;
+      }
+
+      // Calculate driving route
+      directionsService.route(
+        {
+          origin,
+          destination,
+          travelMode: 'DRIVING',
+          drivingOptions: { departureTime: new Date() }
+        },
+        (resp, status) => {
+          if (status === 'OK') {
+            directionsRenderer.setDirections(resp);
+            const leg = resp.routes[0].legs[0];
+            const distanceKm = leg.distance.value / 1000;
+            const distanceText = leg.distance.text;
+            const normalTime = leg.duration.text;
+            const trafficTime = leg.duration_in_traffic
+              ? leg.duration_in_traffic.text
+              : "Not available";
+
+            // Walking
+            directionsService.route(
+              { origin, destination, travelMode: 'WALKING' },
+              (walkResp, walkStatus) => {
+                let walkTime = null;
+                if (walkStatus === 'OK') {
+                  walkTime = walkResp.routes[0].legs[0].duration.text;
+                }
+                showFares(distanceKm, normalTime, trafficTime, walkTime, distanceText);
+              }
+            );
+          } else {
+            showResult('<div class="fare-card">Directions failed: ' + status + '</div>');
+          }
+        }
+      );
+    });
+  });
 });
 
 function showFares(distanceKm, normalTime, trafficTime, walkTime, distanceText) {
